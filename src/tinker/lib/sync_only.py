@@ -34,12 +34,28 @@ def is_in_async_context() -> bool:
     return True
 
 
+def _suggest_async_method_name(method_name: str) -> str:
+    """Return the conventional async counterpart name for a sync method.
+
+    Most sync methods in this SDK have a same-named async sibling suffixed
+    with ``_async`` (e.g. ``result`` -> ``result_async``). But methods whose
+    own name already ends in ``_sync`` (e.g.
+    ``Telemetry.log_fatal_exception_sync``) name their async counterpart by
+    dropping that suffix instead (``Telemetry.log_fatal_exception``).
+    Appending ``_async`` in that case produces a nonexistent method name
+    like ``log_fatal_exception_sync_async``.
+    """
+    if method_name.endswith("_sync"):
+        return method_name[: -len("_sync")]
+    return f"{method_name}_async"
+
+
 def make_error_message(  # noqa: UP047
     func: Callable[..., T], args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> str:
     # If we get here, we're in an async context - this is bad!
     method_name = func.__name__
-    async_method_name = f"{method_name}_async"
+    async_method_name = _suggest_async_method_name(method_name)
 
     # Get the class name for a better error message
     class_name = ""
